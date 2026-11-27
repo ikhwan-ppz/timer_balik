@@ -8,6 +8,7 @@
   :root {
     --bg: #eef1f5; --panel: #ffffff; --fg: #141a23; --muted: #5d6878;
     --line: #d5dbe3; --accent: #1f5fd6; --accent-fg: #ffffff; --done: #12804a;
+    --glow: #ffffff;
     --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   }
@@ -15,12 +16,14 @@
     :root:not([data-theme="light"]) {
       --bg: #0f141b; --panel: #18202a; --fg: #e8edf4; --muted: #94a0b2;
       --line: #2c3745; --accent: #6b9cff; --accent-fg: #0b1220; --done: #4cd391;
+      --glow: #3a4658;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
     --bg: #0f141b; --panel: #18202a; --fg: #e8edf4; --muted: #94a0b2;
     --line: #2c3745; --accent: #6b9cff; --accent-fg: #0b1220; --done: #4cd391;
+    --glow: #3a4658;
     color-scheme: dark;
   }
   html, body { height: 100%; }
@@ -31,26 +34,37 @@
     padding-right: max(16px, env(safe-area-inset-right, 0px));
     padding-block: 24px; box-sizing: border-box;
   }
+  /* Stage: the photo, with the empty space above his head cropped off.
+     The countdown sits in the empty corner under his outstretched right arm. */
   .panel {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-    padding: 2rem clamp(1.25rem, 5vw, 2.75rem); width: 100%; max-width: 30rem;
-    display: flex; flex-direction: column; gap: 1.5rem; box-sizing: border-box;
+    position: relative; width: 100%; max-width: 40rem;
+    aspect-ratio: 1086 / 1188; overflow: hidden;
+    container-type: inline-size;
+    background: radial-gradient(ellipse 60% 55% at 40% 55%, var(--glow), transparent 70%);
+  }
+  .panel img {
+    position: absolute; left: 0; bottom: 0; width: 100%; height: auto;
+    user-select: none; pointer-events: none;
+  }
+  .readout {
+    position: absolute; left: 53%; right: 1%; top: 60%;
+    display: flex; flex-direction: column; gap: 1.2cqw;
   }
   .label {
-    font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+    font-size: 2.6cqw; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
     color: var(--muted); margin: 0;
   }
-  .readout { display: flex; flex-direction: column; gap: .35rem; }
   #remaining {
-    font: 700 clamp(2.6rem, 13vw, 4.25rem)/1 var(--font-mono);
+    font: 700 9cqw/1 var(--font-mono);
     font-variant-numeric: tabular-nums; letter-spacing: .01em; margin: 0;
   }
-  #words { font-size: 1.05rem; color: var(--fg); margin: 0; min-height: 1.5em; }
-  #meta { font-size: .85rem; color: var(--muted); margin: 0; min-height: 1.3em; }
+  #words { font-size: 3.6cqw; color: var(--fg); margin: 0; min-height: 1.4em; }
+  #meta { font-size: 2.9cqw; color: var(--muted); margin: 0; min-height: 1.3em; }
   .done #remaining, .done #words { color: var(--done); }
 </style>
 
 <main class="panel" id="panel">
+  <img src="static/syed.png" alt="Syed with his arms open wide" width="1086" height="1448">
   <div class="readout">
     <p class="label">Bila Syed boleh balik?</p>
     <p id="remaining">--:--:--</p>
@@ -90,10 +104,10 @@
     const clock = `${pad(h)}:${pad(m)}:${pad(s)}`;
     $('remaining').textContent = clock;
     const parts = [];
-    if (h) parts.push(`${h} jam${h > 1 ? 's' : ''}`);
-    if (h || m) parts.push(`${m} minit${m !== 1 ? 's' : ''}`);
-    if (!h && !m) parts.push(`${s} saat${s !== 1 ? 's' : ''}`);
-    $('words').textContent = parts.join(' ') + ' left';
+    if (h) parts.push(`${h} jam`);
+    if (h || m) parts.push(`${m} minit`);
+    if (!h && !m) parts.push(`${s} saat`);
+    $('words').textContent = parts.join(' ') + ' lagi...';
     document.title = `${clock} lagi...`;
   }
 
