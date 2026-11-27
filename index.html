@@ -1,0 +1,154 @@
+<title>Timer Syed Keluar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+  /* Layout: one centred panel, big monospace readout like a departure board */
+  :root {
+    --bg: #eef1f5; --panel: #ffffff; --fg: #141a23; --muted: #5d6878;
+    --line: #d5dbe3; --accent: #1f5fd6; --accent-fg: #ffffff; --done: #12804a;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f141b; --panel: #18202a; --fg: #e8edf4; --muted: #94a0b2;
+      --line: #2c3745; --accent: #6b9cff; --accent-fg: #0b1220; --done: #4cd391;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f141b; --panel: #18202a; --fg: #e8edf4; --muted: #94a0b2;
+    --line: #2c3745; --accent: #6b9cff; --accent-fg: #0b1220; --done: #4cd391;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--fg); font-family: var(--font-body);
+    display: flex; align-items: center; justify-content: center;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 24px; box-sizing: border-box;
+  }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 2rem clamp(1.25rem, 5vw, 2.75rem); width: 100%; max-width: 30rem;
+    display: flex; flex-direction: column; gap: 1.5rem; box-sizing: border-box;
+  }
+  .label {
+    font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--muted); margin: 0;
+  }
+  .readout { display: flex; flex-direction: column; gap: .35rem; }
+  #remaining {
+    font: 700 clamp(2.6rem, 13vw, 4.25rem)/1 var(--font-mono);
+    font-variant-numeric: tabular-nums; letter-spacing: .01em; margin: 0;
+  }
+  #words { font-size: 1.05rem; color: var(--fg); margin: 0; min-height: 1.5em; }
+  #meta { font-size: .85rem; color: var(--muted); margin: 0; min-height: 1.3em; }
+  .done #remaining, .done #words { color: var(--done); }
+</style>
+
+<main class="panel" id="panel">
+  <div class="readout">
+    <p class="label">Bila Syed boleh balik?</p>
+    <p id="remaining">--:--:--</p>
+    <p id="words"></p>
+    <p id="meta"></p>
+  </div>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const panel = $('panel');
+  let targetDate = null, timer = null, alerted = false, wakeLock = null, currentTarget = null;
+  const pad = n => String(n).padStart(2, '0');
+
+  function nextOccurrence(hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    const now = new Date(), t = new Date(now);
+    t.setHours(h, m, 0, 0);
+    if (t <= now) t.setDate(t.getDate() + 1); // already passed today, so use tomorrow
+    return t;
+  }
+
+  function tick() {
+    if (!targetDate) return;
+    const diff = targetDate - new Date();
+    if (diff <= 0) {
+      $('remaining').textContent = '00:00:00';
+      $('words').textContent = "Time's up!";
+      panel.classList.add('done');
+      document.title = "Time's up!";
+      if (!alerted) { alerted = true; beep(); }
+      clearInterval(timer);
+      return;
+    }
+    const total = Math.floor(diff / 1000);
+    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+    const clock = `${pad(h)}:${pad(m)}:${pad(s)}`;
+    $('remaining').textContent = clock;
+    const parts = [];
+    if (h) parts.push(`${h} jam${h > 1 ? 's' : ''}`);
+    if (h || m) parts.push(`${m} minit${m !== 1 ? 's' : ''}`);
+    if (!h && !m) parts.push(`${s} saat${s !== 1 ? 's' : ''}`);
+    $('words').textContent = parts.join(' ') + ' left';
+    document.title = `${clock} lagi...`;
+  }
+
+  function start(hhmm) {
+    currentTarget = hhmm;
+    targetDate = nextOccurrence(hhmm);
+    alerted = false;
+    panel.classList.remove('done');
+    const tomorrow = targetDate.toDateString() !== new Date().toDateString();
+    $('meta').textContent = `Sikit lagi nak ${targetDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${tomorrow ? ' tomorrow' : ''}`;
+    clearInterval(timer);
+    tick();
+    timer = setInterval(tick, 1000);
+    requestWake();
+  }
+
+  async function requestWake() {
+    try { if ('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+
+  let audioCtx = null;
+  function beep() {
+    try {
+      const ctx = audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)());
+      [0, 0.4, 0.8].forEach(t => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.2, ctx.currentTime + t);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.25);
+      });
+    } catch (e) {}
+  }
+
+  // browsers only allow sound after a click/tap on the page, so unlock audio on the first one
+  document.addEventListener('pointerdown', () => {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (err) {}
+  }, { once: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { wakeLock = null; if (targetDate) requestWake(); }
+  });
+
+  // the target time comes from server.py; check every 30s so a new time shows without reloading
+  async function loadTarget() {
+    try {
+      const res = await fetch('config.json', { cache: 'no-store' });
+      const { target } = await res.json();
+      if (!/^\d{2}:\d{2}$/.test(target)) throw new Error('bad time');
+      if (target !== currentTarget) start(target);
+    } catch (e) {
+      if (!currentTarget) {
+        $('words').textContent = 'Could not get the time from the server.';
+        $('meta').textContent = 'Start the timer with start-timer.bat.';
+      }
+    }
+  }
+  loadTarget();
+  setInterval(loadTarget, 30000);
+</script>
